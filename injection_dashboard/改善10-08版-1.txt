@@ -1,0 +1,4 @@
+2026/10/08 -1修改如下：
+
+
+改善1，【Cx2pHGZ8KiAlauPfH436WC】图表中【stock-legend】下面各个【stock-legend-item】的位置调整至与【stock-stack】的对应颜色的【stock-seg】位置下方；

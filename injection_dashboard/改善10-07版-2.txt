@@ -1,0 +1,4 @@
+2026/10/07 -2修改如下：
+
+
+改善1，【Cx2pHGZ8KiAlauPfH436WC】图表调整长度与【pvkzKdipzPaowOzG3OWvMY】相同，【top10ShellBox】下移至与【stockTableContainer】顶部对齐；

@@ -1,0 +1,4 @@
+2026/10/07 -3修改如下：
+
+
+改善1，【Cx2pHGZ8KiAlauPfH436WC】图表中【stock-stack】第三第四个【stock-seg】没有【span class】以及【stock-seg-label】百分比显示；
