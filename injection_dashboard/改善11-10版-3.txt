@@ -1,0 +1,75 @@
+2026/11/10 -3修改如下：
+
+
+改善1，如附件所示，【mUZyLOM959WODdIQyhMkDx】、【J7EohcAp5GAn9HkOLsPleC】、【oNfjGVbwWRvgRtrtp73jQU】、【907CaYDSZFd4Hn9pCFNhbC】等数据模块原本的导出PDF规则被破环；我用Deepseek帮我写了如下提示词，修复问题点；
+
+提示词开始
+你是我这个单页 HTML 工作台项目的修复工程师。上一轮你成功修复了图表（ECharts）被裁剪的问题，但破坏了下方四个数据表格模块（GAP产能、原料需求、入库汇总、年度汇总）原本的导出规则。
+
+【现象与诉求】
+- 现在的错误现象：导出 PDF 时，这几个数据表格被完整展开打印，非常长，不仅无法突出重点，而且原本首列（项目/模具名称/物料名称）和首行（周数/日期）的粘性固定（sticky）由于分页而失效。
+- 我期望的规则（还原旧规则）：当我在网页上滑动滚动条，停留在某个特定区域时（比如 GAP 表的中间某几周），点击“导出 PDF”，我希望 **只打印当前浏览器视口里能看到的那部分表格**（不要按数据末尾全部打印）。同时，无论打印哪一部分，必须保持表格的【首列】（模具·项目 / 物料名称 / 项目）和【首行】（周数 / 日期）固定（sticky），这样给客户演示时，截图/PDF 依然能看清这是什么项目、这是哪一周。如果有红字部分，也要原样保留红字。
+
+【受影响的具体模块/容器】
+1. GAP 模块表格容器 (父节点 ID 为 gapContainer，内部带 .table-scroll)
+2. 原料模块表格容器 (父节点 ID 为 materialAContainer，内部带 .table-scroll)
+3. 入库汇总表格容器 (父节点 ID 为 inboundContainer，内部带 .table-scroll)
+4. 年度汇总表格容器 (父节点 ID 为 annualContainer，内部带 .table-scroll)
+
+【你必须实现的代码修复方案】
+修复原理：在打印时，利用 JS 动态捕获当前的 scrollTop 和 scrollLeft，并给容器强制设置固定高度且隐藏溢出（overflow: hidden），然后将内部的 table 通过负 margin 或绝对定位向上/向左推移，从而“伪装”成当前可视状态。最后恢复现场。
+
+请按以下步骤精确修改：
+1. 拦截导出 PDF 的点击事件（或使用 window.addEventListener('beforeprint')）：
+2. 在打印前，遍历上述四个模块下的所有 .table-scroll 容器：
+   - 记录它当前的 `scrollTop`、`scrollLeft` 以及 `clientWidth`、`clientHeight`。
+   - 记录它的子元素 table 原本的样式。
+   - 动态给它添加一个临时类名（例如 `print-viewport-snapshot`）。
+   - 动态写入内联样式：`height = clientHeight + 'px'`, `overflow = 'hidden'`。
+   - 给内部的 table 动态写入内联样式：`margin-top = -scrollTop + 'px'`, `margin-left = -scrollLeft + 'px'`。（或者使用 position: absolute 配合 top/left）。
+3. 在 CSS 的 @media print 中添加配合规则，确保 sticky 依然有效：
+   ```css
+   @media print {
+     .table-scroll.print-viewport-snapshot {
+       position: relative !important;
+       overflow: hidden !important;
+       break-inside: avoid !important; /* 禁止分页 */
+     }
+     /* 确保首行首列在打印截断视图中依然固定 */
+     .table-scroll.print-viewport-snapshot th,
+     .table-scroll.print-viewport-snapshot td.row-label {
+       position: sticky !important;
+     }
+     /* 这里要注意：如果你对 table 用了负 margin 来模拟滚动，sticky 可能会错位。
+        更稳妥的方案：不要整体移动 table，而是通过隐藏多余的行和列，或者将外层容器固定高度，让表格的滚动条失效但内容被裁剪（结合 sticky 特性）。 */
+   }
+
+极重要（给 AI 的避坑提示）：由于你用 JS 锁定了外层高度，内部表格的 sticky (th top: 0, td left: 0) 会自动吸附在这个被锁定的边框上，完美实现首行首列的固定。
+
+调用 window.print()。
+
+监听 window.addEventListener('afterprint')：打印完毕后，移除刚才添加的内联样式和临时类名，让网页恢复正常的滚动和交互。
+
+确保此方案不要破坏上一轮修好的 ECharts 图表 resize 逻辑（图表打印前依然要 resize）。
+
+【验收标准】
+
+网页上把 GAP 表滚动到中间某周，导出 PDF，PDF 中只出现屏幕可见的那几行，且表头和首列（模具·项目）对齐锁定在左上角。
+
+原料、入库、年度表格均表现一致。
+
+PDF 中不再出现这几个表格被强行拉长、分页错乱的情况。
+
+导出操作完成后（或取消打印后），网页一切恢复正常，不影响再次滚动。
+
+请先确认你理解了这个“所见即所得视口截取”的诉求
+
+提示词结束
+
+
+
+改善后执行完成后，以最新版本网页为准联动更新【README_项目说明.html】、【个人工作台-提示词清单.md】和【产能分析-数据字典与描述文档.md】三个文档的描述；加入QA审核项，我不提示也要自动执行；
+
+记得我之前强调过的要求，不管我有没有说【召唤软件开发团队】的关键词，都按照直接召唤【软件开发团队】来操作，要求杜绝再次出现数据不自动重算这种低级质量问题！！
+
+我会随时更新另一版原始数据电子档拖到网页中进行盲测；
