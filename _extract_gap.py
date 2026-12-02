@@ -3,7 +3,7 @@
 import openpyxl, json, os, re
 from datetime import datetime, date
 
-SRC = r"D:\叶东明工作资料\外壳排程-2026年9月\最新排程产能分析-公式模板-最新.xlsm"
+SRC = r"D:\WorkBuddy工作资料\injection_dashboard\最新排程产能分析-公式模板-最新.xlsm"
 OUT = r"D:\WorkBuddy工作资料\injection_dashboard\gap_material_data.json"
 
 wbf = openpyxl.load_workbook(SRC, read_only=True, data_only=False)
@@ -82,24 +82,31 @@ for i in range(4, 36):
         "weekly": [num(r[c]) for c in range(5, 5+len(mat_weeks)) if c < len(r)],
     })
 
-# 注塑外壳库存水位（分析4 新框架 E65:H71：E65 表头 / E66:E70 五档 / E71 合计；F=数量PCS G=金额RMB H=占比）
+# 注塑外壳库存水位（分析4 新框架 E65:H74：E65 表头 / E66:E73 八档 / E74 合计；F=数量PCS G=金额RMB H=占比）
+# 动态解析：从表头行（1-based 65，0-based 64）下一行起逐行读 E/F/G/H，
+# 遇 E 列为「合计/总计」（或包含「合计」「总计」字样）时作为 total/totalAmount/totalLabel 并停止，其余行为 items。
+# 这样未来档数变化（5 档/8 档/N 档）都能自适应，无需改代码。
 stockWaterLevel = {
     "headers": [s(rows4v[64][4]), s(rows4v[64][5]), s(rows4v[64][6])] if len(rows4v) > 64 else ["", "", ""],
-    "total": num(rows4v[70][5]) if len(rows4v) > 70 else 0,
-    "totalAmount": num(rows4v[70][6]) if len(rows4v) > 70 else 0,
-    "totalLabel": s(rows4v[70][4]) if len(rows4v) > 70 else "合计",
+    "total": 0,
+    "totalAmount": 0,
+    "totalLabel": "合计",
     "items": [],
 }
-for i in range(65, 70):  # Excel 66..70（0-based 65..69）
-    if i >= len(rows4v): break
+for i in range(65, len(rows4v)):  # Excel 66..（0-based 65..），从表头下一行起遍历
     r = rows4v[i]
-    nm = s(r[4])
+    nm = s(r[4]) if len(r) > 4 else ""
     if not nm: continue
+    if ("合计" in nm) or ("总计" in nm):
+        stockWaterLevel["total"] = num(r[5]) if len(r) > 5 else 0
+        stockWaterLevel["totalAmount"] = num(r[6]) if len(r) > 6 else 0
+        stockWaterLevel["totalLabel"] = nm
+        break
     stockWaterLevel["items"].append({
         "name": nm,
-        "qty": num(r[5]),
-        "amount": num(r[6]),
-        "ratio": num(r[7]),
+        "qty": num(r[5]) if len(r) > 5 else 0,
+        "amount": num(r[6]) if len(r) > 6 else 0,
+        "ratio": num(r[7]) if len(r) > 7 else 0,
     })
 
 # 通用块抽取：defs=[(row_idx, 值起始列, 值结束列)]，读取 B列 label + 值区间；
