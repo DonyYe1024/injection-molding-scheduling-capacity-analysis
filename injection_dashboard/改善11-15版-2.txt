@@ -1,0 +1,71 @@
+2026/11/15 -2修改如下：
+
+
+改善1，读取附件上份提示词没有解决问题，导出图片时，部分数据图表规则遭破坏，涉及【MzsxryuNnaBkA79SbXAjfX】模块、【J7EohcAp5GAn9HkOLsPleC】模块、【freeChartTableWrap】模块；
+
+提示词开始
+你是我这个单页 HTML 工作台项目的修复工程师。上一轮的长图修复失败了，截图显示【MzsxryuNnaBkA79SbXAjfX】、【J7EohcAp5GAn9HkOLsPleC】、【freeChartTableWrap】这三个表格模块在长图中出现了**严重的横向截断**（右侧的列被直接切掉，超出截图画面）。
+
+请你重新理解并修复，不要再把重点放在纵向重叠上，而是必须解决“长图截图时超宽表格的横向溢出”问题。
+
+【现象根因分析】
+导出的长图中，GAP 等表格的右侧数据（如 2027WK3 之后的列）直接消失或被强行切断。这是因为：
+1. 表格原本在有横向滚动条的容器内，长图导出前虽然去掉了高度限制，但容器或 `html2canvas` 的截图宽度没有自适应撑开。
+2. `html2canvas` 默认可能只截取了可视区域的宽度，没有把横向滚动的 `scrollWidth` 算进去。
+3. 某些 `overflow: hidden` 或 `table-layout: fixed` 的残留样式导致右侧被强行裁剪。
+
+【必须实现的修复方案（针对长图导出）】
+请重构“导出长图”的截图逻辑，按以下步骤严格执行：
+
+1. 截图前的样式注入（横向释放）：
+   - 给 body 或这几个表格的外层容器临时添加一个类名（如 `body.exporting-long-image`）。
+   - 在该类下，通过 CSS 强制这 3 个表格的外层滚动容器（`.table-scroll` 等）：
+     `overflow: visible !important; width: max-content !important; max-width: none !important;`
+   - 强制内部的 `<table>`：
+     `width: max-content !important; min-width: 100% !important; table-layout: auto !important;`
+   - 确保表格按原生的内容宽度自然撑开，右侧不换行。
+
+2. 修正 html2canvas 的截图参数（关键所在）：
+   - 在调用 html2canvas 前，动态计算整个页面的实际宽度和高度：
+     `const captureWidth = Math.max(document.body.scrollWidth, document.documentElement.scrollWidth, document.documentElement.clientWidth, window.innerWidth);`
+     `const captureHeight = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight, document.documentElement.clientHeight, window.innerHeight);`
+   - 在 html2canvas 的配置中，传入这些动态计算的宽高参数：
+     ```javascript
+     html2canvas(document.querySelector('.wrap'), {
+       width: captureWidth,
+       height: captureHeight,
+       windowWidth: captureWidth,  // 必须加，确保内部渲染有足够的宽度
+       windowHeight: captureHeight,
+       scale: 2, // 保持清晰度
+       useCORS: true
+     })
+
+
+强烈建议：如果表格极宽（如 53 周），可以在长图模式下通过 CSS 稍微缩小一点这几个表格的字号，以保证整张长图长宽比例协调。
+
+截图完成后的恢复：
+
+移除刚才添加的 exporting-long-image 类。
+
+恢复表格的横向滚动条和高度限制。
+
+【验收标准】
+
+导出的长图中，GAP 表、原料表、自由组合表必须完整显示所有的列（包括最右侧的周数），绝不能被切断。
+
+长图布局连贯，表格宽度自适应展开，文字不重叠。
+
+截图完成后，网页恢复正常的滚动和交互状态。
+
+请先告诉我你计算全页宽度的逻辑，然后直接输出修改后的长图导出 JS 代码。
+提示词结束
+
+
+
+改善后执行完成后，以最新版本网页为准联动更新【README_项目说明.html】、【个人工作台-提示词清单.md】和【产能分析-数据字典与描述文档.md】三个文档的描述；加入QA审核项，我不提示也要自动执行；
+
+记得我之前强调过的要求，不管我有没有说【召唤软件开发团队】的关键词，都按照直接召唤【软件开发团队】来操作，要求杜绝再次出现数据不自动重算这种低级质量问题！！
+
+按日期备份；
+
+我会随时更新另一版原始数据电子档拖到网页中进行盲测；
